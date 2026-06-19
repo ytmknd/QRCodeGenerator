@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="QR code icon">
+  <rect x="0" y="0" width="32" height="32" rx="7" fill="#17212e"/>
+  <g fill="#ffffff">
+    <!-- Finder patterns (frame + center dot) -->
+    <rect x="3.4" y="3.4" width="10.8" height="10.8" rx="1.6" fill="none" stroke="#ffffff" stroke-width="1.1"/>
+    <rect x="7.0" y="7.0" width="3.6" height="3.6" rx="0.6"/>
+
+    <rect x="17.8" y="3.4" width="10.8" height="10.8" rx="1.6" fill="none" stroke="#ffffff" stroke-width="1.1"/>
+    <rect x="21.4" y="7.0" width="3.6" height="3.6" rx="0.6"/>
+
+    <rect x="3.4" y="17.8" width="10.8" height="10.8" rx="1.6" fill="none" stroke="#ffffff" stroke-width="1.1"/>
+    <rect x="7.0" y="21.4" width="3.6" height="3.6" rx="0.6"/>
+
+    <!-- Data modules -->
+    <rect x="14.2" y="3.4" width="3.6" height="3.6" rx="0.5"/>
+    <rect x="14.2" y="10.6" width="3.6" height="3.6" rx="0.5"/>
+    <rect x="3.4" y="14.2" width="3.6" height="3.6" rx="0.5"/>
+    <rect x="10.6" y="14.2" width="3.6" height="3.6" rx="0.5"/>
+    <rect x="17.8" y="14.2" width="3.6" height="3.6" rx="0.5"/>
+    <rect x="25.0" y="14.2" width="3.6" height="3.6" rx="0.5"/>
+    <rect x="14.2" y="17.8" width="3.6" height="3.6" rx="0.5"/>
+    <rect x="14.2" y="25.0" width="3.6" height="3.6" rx="0.5"/>
+
+    <!-- Bottom-right alignment block -->
+    <rect x="21.4" y="21.4" width="3.6" height="3.6" rx="0.5"/>
+    <rect x="25.0" y="21.4" width="3.6" height="3.6" rx="0.5"/>
+    <rect x="21.4" y="25.0" width="3.6" height="3.6" rx="0.5"/>
+    <rect x="25.0" y="25.0" width="3.6" height="3.6" rx="0.5"/>
+  </g>
+  <!-- Accent center module -->
+  <rect x="14.2" y="14.2" width="3.6" height="3.6" rx="0.5" fill="#2053cf"/>
+</svg>
