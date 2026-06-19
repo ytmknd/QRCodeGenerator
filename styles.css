@@ -26,39 +26,6 @@ body {
   padding: 24px;
 }
 
-.language-switcher {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-bottom: 16px;
-  max-width: 1040px;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-.lang-btn {
-  background: transparent;
-  border: 1px solid #b9c3da;
-  border-radius: 6px;
-  padding: 6px 12px;
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--ink);
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.lang-btn:hover {
-  background-color: rgba(32, 83, 207, 0.1);
-}
-
-.lang-btn-active {
-  background-color: var(--primary);
-  color: #fff;
-  border-color: var(--primary);
-}
-
 .app-shell {
   max-width: 1040px;
   margin: 0 auto;
@@ -122,6 +89,54 @@ h2 {
 .text-input:focus {
   outline: 2px solid color-mix(in srgb, var(--primary) 52%, white);
   outline-offset: 1px;
+}
+
+.logo-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.file-input {
+  flex: 1 1 220px;
+  min-width: 0;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--ink);
+  border: 1px solid #b9c3da;
+  border-radius: 14px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.72);
+  cursor: pointer;
+}
+
+.file-input::file-selector-button {
+  font: inherit;
+  font-weight: 700;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 14px;
+  margin-right: 12px;
+  background: #e8ecf8;
+  color: #2b3a55;
+  cursor: pointer;
+}
+
+.file-input:focus {
+  outline: 2px solid color-mix(in srgb, var(--primary) 52%, white);
+  outline-offset: 1px;
+}
+
+.btn-small {
+  padding: 8px 14px;
+  font-size: 0.9rem;
+}
+
+.hint {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 
 .controls {

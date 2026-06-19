@@ -6,6 +6,12 @@ const I18N = {
     description: "文字列やURLを入力して、QRコード画像を生成できます。",
     inputLabel: "テキスト / URL",
     inputPlaceholder: "例: https://example.com",
+    logoLabel: "中央に埋め込む画像（任意）",
+    logoHint: "ロゴが大きすぎると読み取れなくなる場合があります。",
+    logoClearBtn: "画像を外す",
+    logoLoaded: "中央に埋め込む画像を読み込みました。",
+    logoCleared: "中央の画像を外しました。",
+    logoLoadError: "画像の読み込みに失敗しました。別の画像を選んでください。",
     generateBtn: "生成する",
     clearBtn: "クリア",
     preview: "プレビュー",
@@ -32,6 +38,12 @@ const I18N = {
     description: "Enter text or a URL to generate a QR code image.",
     inputLabel: "Text / URL",
     inputPlaceholder: "Example: https://example.com",
+    logoLabel: "Center image (optional)",
+    logoHint: "A logo that is too large may make the code unreadable.",
+    logoClearBtn: "Remove image",
+    logoLoaded: "Center image loaded.",
+    logoCleared: "Center image removed.",
+    logoLoadError: "Failed to load the image. Please choose another file.",
     generateBtn: "Generate",
     clearBtn: "Clear",
     preview: "Preview",
@@ -54,7 +66,19 @@ const I18N = {
   }
 };
 
-let currentLanguage = localStorage.getItem("qr-lang") || "ja";
+// Detect language from the browser. Japanese locales show Japanese; everything
+// else falls back to English.
+function detectLanguage() {
+  const candidates = navigator.languages && navigator.languages.length
+    ? navigator.languages
+    : [navigator.language];
+  const prefersJapanese = candidates.some(
+    (lang) => typeof lang === "string" && lang.toLowerCase().startsWith("ja")
+  );
+  return prefersJapanese ? "ja" : "en";
+}
+
+let currentLanguage = detectLanguage();
 
 function t(key) {
   return I18N[currentLanguage]?.[key] || I18N.ja[key] || key;
@@ -85,24 +109,11 @@ function updateUI() {
   });
 }
 
-function setLanguage(lang) {
-  if (I18N[lang]) {
-    currentLanguage = lang;
-    localStorage.setItem("qr-lang", lang);
-    updateUI();
-    updateLanguageSwitcher();
-  }
-}
-
-function updateLanguageSwitcher() {
-  document.querySelectorAll(".lang-btn").forEach((btn) => {
-    if (btn.getAttribute("data-lang") === currentLanguage) {
-      btn.classList.add("lang-btn-active");
-    } else {
-      btn.classList.remove("lang-btn-active");
-    }
-  });
-}
+// QR rendering constants
+const QR_SIZE = 320;
+// Logo box edge as a fraction of the QR width. Kept conservative so the
+// error-correction (level H, ~30%) can still recover the masked modules.
+const LOGO_SIZE_RATIO = 0.22;
 
 // Global variables for UI elements and state
 let textInput;
@@ -112,8 +123,15 @@ let generateBtn;
 let clearBtn;
 let downloadBtn;
 let copyBtn;
+let logoInput;
+let logoClearBtn;
 let currentImageBlob = null;
 let currentObjectUrl = null;
+let currentLogoImage = null;
+let liveUpdateTimer = null;
+
+// Delay before regenerating the preview while the user is still typing.
+const LIVE_UPDATE_DELAY = 300;
 
 // Initialize UI on page load
 document.addEventListener("DOMContentLoaded", () => {
@@ -125,10 +143,11 @@ document.addEventListener("DOMContentLoaded", () => {
   clearBtn = document.getElementById("clear-btn");
   downloadBtn = document.getElementById("download-btn");
   copyBtn = document.getElementById("copy-btn");
+  logoInput = document.getElementById("qr-logo");
+  logoClearBtn = document.getElementById("logo-clear-btn");
 
-  // Update UI and language switcher
+  // Apply the detected language to the UI
   updateUI();
-  updateLanguageSwitcher();
 
   // Show placeholder before any interaction
   showPlaceholder();
@@ -138,10 +157,11 @@ document.addEventListener("DOMContentLoaded", () => {
   clearBtn.addEventListener("click", handleClear);
   downloadBtn.addEventListener("click", handleDownload);
   copyBtn.addEventListener("click", handleCopyImage);
+  logoInput.addEventListener("change", handleLogoChange);
+  logoClearBtn.addEventListener("click", handleLogoClear);
 
-  // Language switcher buttons
-  document.getElementById("lang-ja").addEventListener("click", () => setLanguage("ja"));
-  document.getElementById("lang-en").addEventListener("click", () => setLanguage("en"));
+  // Live preview: regenerate as the text/URL changes
+  textInput.addEventListener("input", handleTextInput);
 
   // Keyboard shortcut: Ctrl+Enter to generate
   textInput.addEventListener("keydown", (event) => {
@@ -150,6 +170,27 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 });
+
+// Debounced live update so the preview follows the input without regenerating
+// on every keystroke. An empty field just clears the preview, with no error.
+function handleTextInput() {
+  if (liveUpdateTimer) {
+    clearTimeout(liveUpdateTimer);
+  }
+
+  liveUpdateTimer = setTimeout(() => {
+    liveUpdateTimer = null;
+    if (textInput.value.trim()) {
+      handleGenerate();
+    } else {
+      clearObjectUrl();
+      currentImageBlob = null;
+      disableOutputActions();
+      showPlaceholder();
+      setStatus("", false);
+    }
+  }, LIVE_UPDATE_DELAY);
+}
 
 async function handleGenerate() {
   const text = textInput.value.trim();
@@ -182,9 +223,62 @@ function handleClear() {
   textInput.value = "";
   clearObjectUrl();
   currentImageBlob = null;
+  resetLogo();
   disableOutputActions();
   showPlaceholder();
   setStatus(t("clearSuccess"), false);
+}
+
+function handleLogoChange(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) {
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    const image = new Image();
+    image.onload = () => {
+      currentLogoImage = image;
+      logoClearBtn.disabled = false;
+      setStatus(t("logoLoaded"), false);
+      refreshPreviewIfGenerated();
+    };
+    image.onerror = () => {
+      resetLogo();
+      setStatus(t("logoLoadError"), true);
+    };
+    image.src = reader.result;
+  };
+  reader.onerror = () => {
+    resetLogo();
+    setStatus(t("logoLoadError"), true);
+  };
+  reader.readAsDataURL(file);
+}
+
+function handleLogoClear() {
+  resetLogo();
+  setStatus(t("logoCleared"), false);
+  refreshPreviewIfGenerated();
+}
+
+// Re-runs generation so the center image change is reflected in the preview
+// immediately, but only when a QR code is already on screen.
+function refreshPreviewIfGenerated() {
+  if (currentImageBlob && textInput.value.trim()) {
+    handleGenerate();
+  }
+}
+
+function resetLogo() {
+  currentLogoImage = null;
+  if (logoInput) {
+    logoInput.value = "";
+  }
+  if (logoClearBtn) {
+    logoClearBtn.disabled = true;
+  }
 }
 
 function handleDownload() {
@@ -251,16 +345,19 @@ function generateQrBlobFromLibrary(text) {
     try {
       new window.QRCode(sandbox, {
         text,
-        width: 320,
-        height: 320,
+        width: QR_SIZE,
+        height: QR_SIZE,
         colorDark: "#17212e",
         colorLight: "#ffffff",
         correctLevel: window.QRCode.CorrectLevel.H
       });
 
       requestAnimationFrame(() => {
-        const canvas = sandbox.querySelector("canvas");
-        if (canvas) {
+        try {
+          const canvas = getQrCanvas(sandbox);
+          if (currentLogoImage) {
+            drawLogoOnCanvas(canvas, currentLogoImage);
+          }
           canvas.toBlob((blob) => {
             cleanupSandbox(sandbox);
             if (blob) {
@@ -269,24 +366,10 @@ function generateQrBlobFromLibrary(text) {
               reject(new Error("QR生成後の画像化に失敗しました。"));
             }
           }, "image/png");
-          return;
+        } catch (error) {
+          cleanupSandbox(sandbox);
+          reject(error);
         }
-
-        const image = sandbox.querySelector("img");
-        if (image && image.src.startsWith("data:image/")) {
-          try {
-            const blob = dataUrlToBlob(image.src);
-            cleanupSandbox(sandbox);
-            resolve(blob);
-          } catch {
-            cleanupSandbox(sandbox);
-            reject(new Error("QR画像データの変換に失敗しました。"));
-          }
-          return;
-        }
-
-        cleanupSandbox(sandbox);
-        reject(new Error("QRコード描画結果を取得できませんでした。"));
       });
     } catch (error) {
       cleanupSandbox(sandbox);
@@ -301,25 +384,67 @@ function cleanupSandbox(node) {
   }
 }
 
-function dataUrlToBlob(dataUrl) {
-  const parts = dataUrl.split(",");
-  if (parts.length !== 2) {
-    throw new Error("Invalid data URL");
+// Returns a canvas holding the rendered QR code. qrcodejs draws to a <canvas>
+// when supported; otherwise it falls back to an <img>, which we copy onto a
+// fresh canvas so the logo can be composited the same way in both cases.
+function getQrCanvas(sandbox) {
+  const canvas = sandbox.querySelector("canvas");
+  if (canvas) {
+    return canvas;
   }
 
-  const mimeMatch = parts[0].match(/data:(.*?);base64/);
-  if (!mimeMatch) {
-    throw new Error("Invalid mime type");
+  const image = sandbox.querySelector("img");
+  if (image && image.src.startsWith("data:image/") && image.complete) {
+    const fallback = document.createElement("canvas");
+    fallback.width = QR_SIZE;
+    fallback.height = QR_SIZE;
+    fallback.getContext("2d").drawImage(image, 0, 0, QR_SIZE, QR_SIZE);
+    return fallback;
   }
 
-  const mime = mimeMatch[1];
-  const binary = atob(parts[1]);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
+  throw new Error("QRコード描画結果を取得できませんでした。");
+}
 
-  return new Blob([bytes], { type: mime });
+// Draws the logo at the center of the QR canvas with a rounded white backing
+// plate so the surrounding modules stay legible.
+function drawLogoOnCanvas(canvas, logoImage) {
+  const ctx = canvas.getContext("2d");
+  const size = canvas.width;
+  const boxSize = Math.round(size * LOGO_SIZE_RATIO);
+  const padding = Math.round(boxSize * 0.12);
+  const plateSize = boxSize + padding * 2;
+  const plateX = (size - plateSize) / 2;
+  const plateY = (size - plateSize) / 2;
+  const radius = Math.round(plateSize * 0.18);
+
+  ctx.save();
+
+  // White backing plate.
+  ctx.fillStyle = "#ffffff";
+  drawRoundedRect(ctx, plateX, plateY, plateSize, plateSize, radius);
+  ctx.fill();
+
+  // Logo, scaled to fit the box while preserving aspect ratio.
+  const sourceWidth = logoImage.naturalWidth || logoImage.width || boxSize;
+  const sourceHeight = logoImage.naturalHeight || logoImage.height || boxSize;
+  const scale = Math.min(boxSize / sourceWidth, boxSize / sourceHeight);
+  const drawWidth = sourceWidth * scale;
+  const drawHeight = sourceHeight * scale;
+  const drawX = (size - drawWidth) / 2;
+  const drawY = (size - drawHeight) / 2;
+  ctx.drawImage(logoImage, drawX, drawY, drawWidth, drawHeight);
+
+  ctx.restore();
+}
+
+function drawRoundedRect(ctx, x, y, width, height, radius) {
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + width, y, x + width, y + height, radius);
+  ctx.arcTo(x + width, y + height, x, y + height, radius);
+  ctx.arcTo(x, y + height, x, y, radius);
+  ctx.arcTo(x, y, x + width, y, radius);
+  ctx.closePath();
 }
 
 function renderBlobPreview(blob) {

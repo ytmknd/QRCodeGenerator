@@ -10,11 +10,6 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="language-switcher">
-    <button id="lang-ja" class="lang-btn lang-btn-active" data-lang="ja">日本語</button>
-    <button id="lang-en" class="lang-btn" data-lang="en">English</button>
-  </div>
-
   <main class="app-shell">
     <section class="card card-input">
       <p class="eyebrow" data-i18n="appName">QRCode Generator</p>
@@ -23,6 +18,13 @@
 
       <label for="qr-text" class="label" data-i18n="inputLabel">テキスト / URL</label>
       <textarea id="qr-text" class="text-input" rows="5" data-i18n-attr-placeholder="inputPlaceholder" placeholder="例: https://example.com"></textarea>
+
+      <label for="qr-logo" class="label" data-i18n="logoLabel">中央に埋め込む画像（任意）</label>
+      <div class="logo-field">
+        <input id="qr-logo" class="file-input" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" />
+        <button id="logo-clear-btn" class="btn btn-ghost btn-small" type="button" disabled data-i18n="logoClearBtn">画像を外す</button>
+      </div>
+      <p class="hint" data-i18n="logoHint">ロゴが大きすぎると読み取れなくなる場合があります。</p>
 
       <div class="controls">
         <button id="generate-btn" class="btn btn-primary" type="button" data-i18n="generateBtn">生成する</button>
